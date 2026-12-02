@@ -9,7 +9,7 @@ from flask.helpers import make_response
 MODULE_DIR = 'thumbnail'
 THUMB_FILE = 'thumb_orig.jpg'
 
-REPRESENTATIVE_FILE_SQL = """
+REPRESENTATIVE_FILE_SQL = r"""
 select
   f.uid,
   (round((f.properties ->> 'duration') :: real)) :: int as duration

@@ -1,46 +1,46 @@
-FROM    python:3.6-alpine3.13
+FROM    python:3.12-alpine3.22
 
 LABEL   maintainer="edoshor@gmail.com"
+
+ARG     TARGETARCH
+ARG     PANDOC_VERSION=3.14
 
 RUN apk --no-cache add \
     build-base \
     fontconfig \
+    jpeg-dev \
+    libjpeg \
+    libpq-dev \
     libreoffice \
     libxml2-dev \
     libxslt-dev \
     linux-headers \
     msttcorefonts-installer \
-    openjdk8-jre \
     openssl \
-    postgresql-dev \
+    pcre2-dev \
+    poppler-utils \
+    tesseract-ocr \
+    tesseract-ocr-data-eng \
+    tesseract-ocr-data-heb \
+    tesseract-ocr-data-rus \
     tidyhtml-dev \
-    pcre \
-    pcre-dev \
-    wget && \
+    zlib-dev && \
     update-ms-fonts && \
     fc-cache -f
 
-RUN \
-    wget https://github.com/jgm/pandoc/releases/download/2.1.3/pandoc-2.1.3-linux.tar.gz && \
-    tar xvzf pandoc-2.1.3-linux.tar.gz --strip-components 1 -C /usr/local/ && \
-    rm -f pandoc-2.1.3-linux.tar.gz && \
-    apk del wget
+RUN wget -qO- https://github.com/jgm/pandoc/releases/download/${PANDOC_VERSION}/pandoc-${PANDOC_VERSION}-linux-${TARGETARCH:-amd64}.tar.gz | \
+    tar xz --strip-components 1 -C /usr/local/ && \
+    pandoc --version | head -1
 
 COPY --from=mwader/static-ffmpeg:4.4.1 /ffmpeg /usr/local/bin/
 COPY --from=mwader/static-ffmpeg:4.4.1 /ffprobe /usr/local/bin/
 
 WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
 COPY . .
 COPY ./misc/wait-for /wait-for
-
-RUN apk add jpeg-dev zlib-dev libjpeg poppler-utils tesseract-ocr wget
-# Download Hebrew and Russian language data for Tesseract
-RUN mkdir -p /usr/share/tessdata && \
-    cd /usr/share/tessdata && \
-    wget -q https://github.com/tesseract-ocr/tessdata/raw/main/heb.traineddata && \
-    wget -q https://github.com/tesseract-ocr/tessdata/raw/main/rus.traineddata && \
-    wget -q https://github.com/tesseract-ocr/tessdata/raw/main/eng.traineddata
-RUN pip install --no-cache-dir -r requirements.txt
 
 #RUN addgroup -S deploy && adduser -H -S deploy -G deploy -u 1088 && \
 #    chown -R deploy:deploy /app
