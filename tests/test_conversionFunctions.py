@@ -98,6 +98,21 @@ def test_pdf_to_text_returns_text_on_success():
         os.unlink(tmp_path)
 
 
+def test_pdf_to_text_does_not_fail_on_bytes_no_hebrew_codec_decodes():
+    """Bytes that neither UTF-8 nor the Hebrew codecs decode fall through to Latin-1 (gibberish, so the view tries
+    OCR); they must not raise LookupError on a codec name Python does not know (a 500 before)."""
+    raw = b'\xff\xfe\xfd\xfc text'  # 0xFC-0xFF are undefined in cp1255 and iso-8859-8
+    with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as f:
+        tmp_path = f.name
+    try:
+        with patch('app.doc2html.conversionFunctions.subprocess.run') as mock_run:
+            mock_run.return_value = MagicMock(returncode=0, stdout=raw, stderr=b'')
+            result = pdf_to_text(tmp_path)
+        assert result == raw.decode('latin1')
+    finally:
+        os.unlink(tmp_path)
+
+
 def test_pdf_to_text_returns_empty_when_stdout_is_empty():
     with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as f:
         tmp_path = f.name
