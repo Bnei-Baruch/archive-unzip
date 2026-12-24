@@ -393,6 +393,11 @@ def process_docx_uid(uids):
                     continue
                 else:
                     move_list[idx].append(Move(path, dest_path))
+            elif doc_to_docx_list[idx] is not None:
+                # The doc is cached but its docx is not (an earlier conversion failed, e.g. soffice was busy):
+                # soffice converts in temp_dir, so put the cached copy there and try again. Without this the
+                # doc fails with "File not found" for good.
+                shutil.copyfile(dest_path, path)
 
         # Convert doc to docx if necessary.
         docx_list = [None] * len(uids)

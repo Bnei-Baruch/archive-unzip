@@ -98,6 +98,21 @@ def test_pdf_to_text_returns_text_on_success():
         os.unlink(tmp_path)
 
 
+def test_pdf_to_text_does_not_fail_on_bytes_no_hebrew_codec_decodes():
+    """Bytes that neither UTF-8 nor the Hebrew codecs decode fall through to Latin-1 (gibberish, so the view tries
+    OCR); they must not raise LookupError on a codec name Python does not know (a 500 before)."""
+    raw = b'\xff\xfe\xfd\xfc text'  # 0xFC-0xFF are undefined in cp1255 and iso-8859-8
+    with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as f:
+        tmp_path = f.name
+    try:
+        with patch('app.doc2html.conversionFunctions.subprocess.run') as mock_run:
+            mock_run.return_value = MagicMock(returncode=0, stdout=raw, stderr=b'')
+            result = pdf_to_text(tmp_path)
+        assert result == raw.decode('latin1')
+    finally:
+        os.unlink(tmp_path)
+
+
 def test_pdf_to_text_returns_empty_when_stdout_is_empty():
     with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as f:
         tmp_path = f.name
@@ -239,3 +254,45 @@ def test_safe_join_allows_nested_subdirectory():
     with tempfile.TemporaryDirectory() as base:
         result = _safe_join(base, 'doc2html', 'U3', 'U3d812xj')
         assert result == os.path.realpath(os.path.join(base, 'doc2html', 'U3', 'U3d812xj'))
+
+
+# ---------------------------------------------------------------------------
+# process_docx_uid — a doc cached without its docx is converted again
+# ---------------------------------------------------------------------------
+
+def test_process_docx_uid_converts_a_cached_doc_again(tmp_path, monkeypatch):
+    from app.doc2html import views
+
+    uid = 'Ab12Cd34'
+    uid_dir = tmp_path / 'doc2html' / uid[:2] / uid
+    uid_dir.mkdir(parents=True)
+    # An earlier conversion failed: the doc was moved into the cache, the docx never made.
+    (uid_dir / f'{uid}.doc').write_bytes(b'old word file')
+
+    def fake_doc_to_docx(folder, files, soffice_bin, logger):
+        ret = [None] * len(files)
+        for i, f in enumerate(files):
+            if f is not None:
+                src = os.path.join(folder, f)
+                if not os.path.exists(src):
+                    return ret, 404, 'File not found: [%s]' % src
+                with open(src + 'x', 'wb') as out:
+                    out.write(b'docx')
+                ret[i] = src + 'x'
+        return ret, 200, ''
+
+    app = MagicMock()
+    app.config = {'SOFFICE_BIN': 'soffice', 'LINKER_URL': 'http://cdn.invalid/'}
+    monkeypatch.setattr(views, 'current_app', app)
+    monkeypatch.setattr(views, 'get_file_types', lambda uids: ['doc'])
+    monkeypatch.setattr(views, 'get_dir', lambda u: str(uid_dir))
+    monkeypatch.setattr(views, 'get_and_create_dir', lambda u: str(uid_dir))
+    monkeypatch.setattr(views, 'doc_to_docx', fake_doc_to_docx)
+    monkeypatch.setattr(views.request, 'urlretrieve', MagicMock(side_effect=AssertionError('must not download a cached doc')))
+
+    paths, codes = views.process_docx_uid([uid])
+
+    assert codes == [200]
+    assert paths == [str(uid_dir / f'{uid}.docx')]
+    assert (uid_dir / f'{uid}.docx').read_bytes() == b'docx'
+    assert (uid_dir / f'{uid}.doc').read_bytes() == b'old word file'
