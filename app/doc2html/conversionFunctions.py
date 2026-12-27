@@ -340,13 +340,13 @@ def pdf_to_text(pdf_path, logger=None):
         except UnicodeDecodeError:
             pass
 
-        # Try Hebrew encodings
-        for encoding in ['cp1255', 'iso-8859-8', 'windows-1255', 'iso-8859-8-i']:
+        # Try Hebrew encodings ('iso-8859-8-i' is not a Python codec: it raised LookupError, a 500 for the PDF)
+        for encoding in ['cp1255', 'iso-8859-8']:
             try:
                 text = result.stdout.decode(encoding)
                 if text.strip():
                     return text
-            except (UnicodeDecodeError, AttributeError):
+            except (UnicodeDecodeError, LookupError):
                 continue
 
         # Try Latin encodings as fallback
@@ -355,7 +355,7 @@ def pdf_to_text(pdf_path, logger=None):
                 text = result.stdout.decode(encoding)
                 if text.strip():
                     return text
-            except (UnicodeDecodeError, AttributeError):
+            except (UnicodeDecodeError, LookupError):
                 continue
 
         # Last resort: replace undecodable bytes rather than failing completely
