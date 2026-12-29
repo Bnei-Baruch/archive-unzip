@@ -4,18 +4,19 @@
   "private": true,
   "homepage": "https://kabbalahmedia.info/assets/preview",
   "dependencies": {
+    "@material-ui/core": "^4.12.4",
+    "@material-ui/icons": "^4.11.3",
     "@testing-library/jest-dom": "^5.11.4",
     "@testing-library/react": "^11.2.7",
     "kmedia-mdb": "https://github.com/Bnei-Baruch/kmedia-mdb.git",
     "react": "^17.0.1",
     "react-dom": "^17.0.1",
-    "react-scripts": "4.0.3",
-    "@material-ui/core": "^4.12.4",
-    "@material-ui/icons": "^4.11.3"
+    "react-scripts": "5.0.1"
   },
   "devDependencies": {
-    "node-sass": "^6.0.1",
-    "npm-run-all": "^4.0.2"
+    "eslint-config-react-app": "^7.0.1",
+    "npm-run-all": "^4.0.2",
+    "sass": "^1.83.0"
   },
   "scripts": {
     "start": "react-scripts start",

@@ -1,6 +1,6 @@
 ARG backend_url="https://kabbalahmedia.info/assets/api/"
 
-FROM node:15 as build
+FROM node:22 AS build
 
 LABEL maintainer="edoshor@gmail.com"
 
