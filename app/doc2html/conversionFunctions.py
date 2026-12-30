@@ -9,6 +9,8 @@ import tidylib
 
 from docx import Document
 
+from .bidi_wrappers import without_wrappers
+
 soffice_lock = multiprocessing.Lock()
 
 tidy_options = {
@@ -82,7 +84,8 @@ def doc_to_docx(folder, files, soffice_bin, logger):
 def docx_to_html(src, dest, logger):
     if not os.path.exists(src):
         raise IOError('File not found: [%s]' % src)
-    pypandoc.convert_file(src, to='html5', extra_args=['--standalone', '--self-contained'], outputfile=dest)
+    with without_wrappers(src) as path:
+        pypandoc.convert_file(path, to='html5', extra_args=['--standalone', '--self-contained'], outputfile=dest)
 
     with open(dest, 'r') as f:
         html = f.read().replace('\n', '')
@@ -99,8 +102,8 @@ def docx_to_html(src, dest, logger):
 
 def docx_to_text(src):
     ret = []
-    with open(src, 'rb') as f:
-        document = Document(f)
+    with without_wrappers(src) as path:
+        document = Document(path)
         first = True
         for p in document.paragraphs:
             if not first:
